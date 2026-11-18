@@ -206,7 +206,7 @@ BO_ 1001 DAS_bodyControls: 8 VEH
  SG_ DAS_bodyControlsCounter : 52|4@1+ (1,0) [0|15] "" aps
  SG_ DAS_bodyControlsChecksum : 56|8@1+ (1,0) [0|255] "" aps
 
-BO_ 1013 ID3F5VCFRONT_lighting: 8 VEH
+BO_ 1013 VCFRONT_lighting: 8 VEH
  SG_ VCFRONT_lowBeamsCalibrated : 62|1@1+ (1,0) [0|1] ""  Receiver
  SG_ VCFRONT_lowBeamsOnForDRL : 61|1@1+ (1,0) [0|1] ""  Receiver
  SG_ VCFRONT_simLatchingStalk : 59|2@1+ (1,0) [0|3] ""  Receiver
@@ -235,6 +235,9 @@ BO_ 1013 ID3F5VCFRONT_lighting: 8 VEH
  SG_ VCFRONT_hazardLightRequest : 4|4@1+ (1,0) [0|8] ""  Receiver
  SG_ VCFRONT_indicatorRightRequest : 2|2@1+ (1,0) [0|2] ""  Receiver
  SG_ VCFRONT_indicatorLeftRequest : 0|2@1+ (1,0) [0|2] ""  Receiver
+
+BO_ 1034 SeatBeltStatus: 8 XXX
+ SG_ driverBuckleStatus : 3|1@1+ (1,0) [0|1] ""  Receiver
 
 BO_ 851 UI_status: 8 VehicleBus
  SG_ UI_touchActive : 0|1@1+ (1,0) [0|1] ""  VehicleBus
