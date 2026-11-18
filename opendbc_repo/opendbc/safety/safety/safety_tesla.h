@@ -104,7 +104,7 @@ static void tesla_rx_hook(const CANPacket_t *to_push) {
 
     // DAS_steeringControl: detect stock steering control (LDA, ELDA, Autopark)
     if (addr == 0x488) {
-      int steering_control_type = GET_BYTE(to_push, 2) >> 6;
+      int steering_control_type = (GET_BYTE(to_push, 2) >> 5) & 0x7;
       bool tesla_stock_steering_control_now = steering_control_type != 0;  // any non-NONE
 
       // Always respect the DAS's steering commands, including emergency evasive steering.
@@ -181,7 +181,7 @@ static bool tesla_tx_hook(const CANPacket_t *to_send) {
     // We use 1/10 deg as a unit here
     int raw_angle_can = ((GET_BYTE(to_send, 0) & 0x7FU) << 8) | GET_BYTE(to_send, 1);
     int desired_angle = raw_angle_can - 16384;
-    int steer_control_type = GET_BYTE(to_send, 2) >> 6;
+    int steer_control_type = (GET_BYTE(to_send, 2) >> 5) & 0x7;
     const int angle_ctrl_type = tesla_get_steer_ctrl_type(1);
     const int lkas_ctrl_type = tesla_get_steer_ctrl_type(2);
     bool steer_control_enabled = (steer_control_type == angle_ctrl_type) ||  // ANGLE_CONTROL
@@ -334,6 +334,8 @@ static safety_config tesla_init(uint16_t param) {
 
   const uint16_t TESLA_FLAG_FSD_14 = 2;
   const uint16_t TESLA_FLAG_AUTO_SPEED_LIMIT = 4;
+  const uint16_t TESLA_FLAG_HW4_GEN2 = 16;
+  bool tesla_hw4_gen2 = GET_FLAG(param, TESLA_FLAG_HW4_GEN2);
   tesla_fsd_14 = GET_FLAG(param, TESLA_FLAG_FSD_14);
   tesla_auto_speed_limit = GET_FLAG(param, TESLA_FLAG_AUTO_SPEED_LIMIT);
   tesla_auto_turn_signals = GET_FLAG(param, 8U);
@@ -372,7 +374,21 @@ static safety_config tesla_init(uint16_t param) {
     {.msg = {{0x286, 0, 8, .ignore_checksum = true, .ignore_counter = true,.frequency = 10U}, { 0 }, { 0 }}},   // DI_state (acc state)
     {.msg = {{0x311, 0, 7, .ignore_checksum = true, .ignore_counter = true,.frequency = 10U}, { 0 }, { 0 }}},   // UI_warning (blinkers, buckle switch & doors)
   };
+  static RxCheck tesla_model3_y_rx_checks_gen2[] = {
+    {.msg = {{0x2b9, 2, 8, .ignore_checksum = true, .ignore_counter = true,.frequency = 25U}, { 0 }, { 0 }}},   // DAS_control
+    {.msg = {{0x257, 0, 8, .ignore_checksum = true, .ignore_counter = true,.frequency = 50U}, { 0 }, { 0 }}},   // DI_speed
+    {.msg = {{0x370, 0, 8, .ignore_checksum = true, .ignore_counter = true,.frequency = 100U}, { 0 }, { 0 }}},  // EPAS3S_internalSAS
+    {.msg = {{0x118, 0, 8, .ignore_checksum = true, .ignore_counter = true,.frequency = 100U}, { 0 }, { 0 }}},  // DI_systemStatus
+    {.msg = {{0x145, 0, 8, .ignore_checksum = true, .ignore_counter = true,.frequency = 50U}, { 0 }, { 0 }}},   // ESP_status
+    {.msg = {{0x286, 0, 8, .ignore_checksum = true, .ignore_counter = true,.frequency = 10U}, { 0 }, { 0 }}},   // DI_state
+  };
 
+  if (tesla_hw4_gen2) {
+    if (tesla_longitudinal && tesla_auto_speed_limit) {
+      return BUILD_SAFETY_CFG(tesla_model3_y_rx_checks_gen2, TESLA_M3_Y_AUTO_SPEED_TX_MSGS);
+    }
+    return BUILD_SAFETY_CFG(tesla_model3_y_rx_checks_gen2, TESLA_M3_Y_TX_MSGS);
+  }
   if (tesla_longitudinal && tesla_auto_speed_limit) {
     return BUILD_SAFETY_CFG(tesla_model3_y_rx_checks, TESLA_M3_Y_AUTO_SPEED_TX_MSGS);
   }
