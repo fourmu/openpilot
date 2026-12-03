@@ -353,5 +353,38 @@ class TestTeslaAutoSpeedLimitSafety(TestTeslaLongitudinalSafety):
         self.assertFalse(self._tx(self._speed_wheel_msg(1)))
 
 
+class TestTeslaHW4Gen2RxChecks(common.PandaSafetyTestBase):
+  RX_MSGS = [
+    (0x2B9, 2, 8),
+    (0x257, 0, 8),
+    (0x370, 0, 8),
+    (0x118, 0, 8),
+    (0x145, 0, 8),
+    (0x286, 0, 8),
+  ]
+
+  def setUp(self):
+    super().setUp()
+    self.safety = libsafety_py.libsafety
+    self.safety.set_safety_hooks(CarParams.SafetyModel.tesla, TeslaSafetyFlags.HW4_GEN2)
+    self.safety.init_tests()
+
+  def test_gen2_rx_checks_accept_all_required_messages(self):
+    for addr, bus, length in self.RX_MSGS:
+      self._rx(common.make_msg(bus, addr, length))
+    self.assertTrue(self.safety.safety_config_valid())
+
+  def test_gen2_rx_checks_reject_missing_required_message(self):
+    for addr, bus, length in self.RX_MSGS[:-1]:
+      self._rx(common.make_msg(bus, addr, length))
+    self.assertFalse(self.safety.safety_config_valid())
+
+  def test_gen2_rx_checks_do_not_accept_legacy_ui_warning_as_required_message(self):
+    for addr, bus, length in self.RX_MSGS[:-1]:
+      self._rx(common.make_msg(bus, addr, length))
+    self._rx(common.make_msg(0, 0x311, 7))
+    self.assertFalse(self.safety.safety_config_valid())
+
+
 if __name__ == "__main__":
   unittest.main()

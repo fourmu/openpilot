@@ -55,6 +55,95 @@ PLATFORM_TO_CAR = {
 
 
 class TestTeslaFingerprint(unittest.TestCase):
+  def test_hw4_gen2_fingerprint_sets_flags_and_safety(self):
+    fingerprint = gen_empty_fingerprint()
+    fingerprint[CANBUS.autopilot_party][0x399] = 8
+    fingerprint[CANBUS.vehicle][0x3F5] = 8
+    CP = CarInterface.get_params(CAR.TESLA_MODEL_Y, fingerprint, [], False, False, False)
+    self.assertTrue(CP.flags & TeslaFlags.HW4_GEN2)
+    self.assertTrue(CP.flags & TeslaFlags.HW4_GEN2_VEHICLE_BUS)
+    self.assertTrue(CP.safetyConfigs[0].safetyParam & TeslaSafetyFlags.HW4_GEN2)
+
+  def test_hw4_gen2_uses_gen2_body_signals(self):
+    fingerprint = gen_empty_fingerprint()
+    fingerprint[CANBUS.autopilot_party][0x399] = 8
+    fingerprint[CANBUS.vehicle][0x3F5] = 8
+    CP = CarInterface.get_params(CAR.TESLA_MODEL_Y, fingerprint, [], False, False, False)
+    car_state = CarState(CP)
+    parsers = CarState.get_can_parsers(CP)
+    self.assertIn(0x399, parsers[Bus.ap_party].message_states)
+    self.assertIn(0x1E5, parsers[Bus.party].message_states)
+    self.assertIn(0x3F5, parsers[Bus.adas].message_states)
+    self.assertIn(0x40A, parsers[Bus.adas].message_states)
+    parsers[Bus.party].vl["VehicleStatus"]["allDoorsClosed"] = 1
+    parsers[Bus.adas].vl["VCFRONT_lighting"]["VCFRONT_indicatorLeftRequest"] = 1
+    parsers[Bus.adas].vl["VCFRONT_lighting"]["VCFRONT_indicatorRightRequest"] = 0
+    parsers[Bus.ap_party].vl["DAS_statusGen2"]["DAS_blindSpotRearLeft"] = 1
+    parsers[Bus.ap_party].vl["DAS_statusGen2"]["DAS_blindSpotRearRight"] = 0
+
+    # Missing optional seatbelt frames must be treated conservatively.
+    seatbelt_state = parsers[Bus.adas].message_states[0x40A]
+    self.assertTrue(seatbelt_state.ignore_alive)
+    self.assertFalse(seatbelt_state.timestamps)
+
+    ret = car_state.update(parsers)
+    self.assertFalse(ret.doorOpen)
+    self.assertTrue(ret.leftBlinker)
+    self.assertFalse(ret.rightBlinker)
+    self.assertTrue(ret.seatbeltUnlatched)
+    self.assertTrue(ret.leftBlindspot)
+    self.assertFalse(ret.rightBlindspot)
+
+    # Actual received frames retain the existing buckle-state interpretation.
+    packer = CANPacker("tesla_model3_vehicle")
+    now = time.clock_gettime_ns(getattr(time, "CLOCK_BOOTTIME", time.CLOCK_MONOTONIC))
+    for buckle_status, expected_unlatched in ((1, False), (0, True), (1, False)):
+      now += 10_000_000
+      frame = packer.make_can_msg("SeatBeltStatus", CANBUS.vehicle, {"driverBuckleStatus": buckle_status})
+      parsers[Bus.adas].update([(now, [frame])])
+      self.assertTrue(seatbelt_state.timestamps)
+      ret = car_state.update(parsers)
+      self.assertEqual(ret.seatbeltUnlatched, expected_unlatched)
+
+    # A previously received frame must become stale after the 2-second limit.
+    stale_now = time.clock_gettime_ns(getattr(time, "CLOCK_BOOTTIME", time.CLOCK_MONOTONIC))
+    stale_frame = packer.make_can_msg("SeatBeltStatus", CANBUS.vehicle, {"driverBuckleStatus": 1})
+    parsers[Bus.adas].update([(stale_now - 2_100_000_000, [stale_frame])])
+    self.assertTrue(seatbelt_state.timestamps)
+    ret = car_state.update(parsers)
+    self.assertTrue(ret.seatbeltUnlatched)
+
+  def test_hw4_gen2_parser_registers_control_and_settings(self):
+    fingerprint = gen_empty_fingerprint()
+    fingerprint[CANBUS.autopilot_party][0x399] = 8
+    CP = CarInterface.get_params(CAR.TESLA_MODEL_Y, fingerprint, [], False, False, False)
+
+    car_state = CarState(CP)
+    parsers = CarState.get_can_parsers(CP)
+
+    party = parsers[Bus.party]
+    ap_party = parsers[Bus.ap_party]
+
+    # Verify Gen2 messages are registered on their observed buses.
+    self.assertIn(0x293, party.message_states)  # DAS_settings, bus 0
+    self.assertIn(0x2B9, ap_party.message_states)  # DAS_control, bus 2
+    self.assertIn(0x399, ap_party.message_states)  # DAS_statusGen2, bus 2
+
+    # Verify AEB and LKAS settings reach CarState.update().
+    ap_party.vl["DAS_control"]["DAS_aebEvent"] = 1
+    party.vl["DAS_settings"]["DAS_autosteerEnabled"] = 1
+
+    ret = car_state.update(parsers)
+    self.assertTrue(ret.stockAeb)
+    self.assertTrue(ret.invalidLkasSetting)
+
+    # Verify the existing ACC cancellation transition is preserved.
+    ap_party.vl["DAS_control"]["DAS_accState"] = 4
+    car_state.update(parsers)
+    ap_party.vl["DAS_control"]["DAS_accState"] = 0
+    car_state.update(parsers)
+    self.assertTrue(car_state.das_accCancel)
+
   def test_model_3_and_y_manual_selection_enables_control(self):
     for candidate in (CAR.TESLA_MODEL_3, CAR.TESLA_MODEL_Y):
       for doc in candidate.config.car_docs:
