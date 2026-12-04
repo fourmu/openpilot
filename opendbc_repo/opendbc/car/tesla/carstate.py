@@ -423,9 +423,8 @@ class CarState(CarStateBase):
     # Messages needed by carcontroller
     self.das_control = copy.copy(cp_ap_party.vl["DAS_control"])
 
-    # 3-finger infotainment press detection (vehicle bus)
-    if (Bus.adas in can_parsers) and not (self.CP.flags & TeslaFlags.HW4_GEN2):
-      cp_adas = can_parsers[Bus.adas]
+    # TPMS display telemetry (vehicle bus)
+    if Bus.body in can_parsers:
       cp_body = can_parsers[Bus.body]
       tpms = cp_body.vl["VCSEC_TPMSDisplay"]
       tpms_time = cp_body.ts_nanos["VCSEC_TPMSDisplay"]["VCSEC_TPMSDisplayPressureFL"]
@@ -443,6 +442,9 @@ class CarState(CarStateBase):
           carlog.warning("Tesla TPMS data unavailable (stale or invalid frame)")
         self._tpms_available = tpms_available
 
+    # 3-finger infotainment press detection (vehicle bus)
+    if Bus.adas in can_parsers:
+      cp_adas = can_parsers[Bus.adas]
       prev_infotainment = self.infotainment_3_finger_press
       self.infotainment_3_finger_press = int(cp_adas.vl["UI_status2"]["UI_activeTouchPoints"])
       ret.buttonEvents = [*ret.buttonEvents, *create_button_events(
@@ -461,16 +463,41 @@ class CarState(CarStateBase):
 
   @staticmethod
   def get_can_parsers(CP):
+    party_messages = []
+    ap_party_messages = []
+    if CP.flags & TeslaFlags.HW4_GEN2:
+      party_messages.extend(
+        [
+          ("VehicleStatus", 100),
+          ("DAS_settings", 2),
+        ]
+      )
+      ap_party_messages.extend(
+        [
+          ("DAS_control", 25),
+          ("DAS_statusGen2", 2),
+        ]
+      )
+
     parsers = {
-      Bus.party: CANParser(DBC[CP.carFingerprint][Bus.party], [], CANBUS.party),
-      Bus.ap_party: CANParser(DBC[CP.carFingerprint][Bus.party], [], CANBUS.autopilot_party),
+      Bus.party: CANParser(DBC[CP.carFingerprint][Bus.party], party_messages, CANBUS.party),
+      Bus.ap_party: CANParser(DBC[CP.carFingerprint][Bus.party], ap_party_messages, CANBUS.autopilot_party),
     }
     if CP.flags & (TeslaFlags.HAS_VEHICLE_BUS | TeslaFlags.HW4_GEN2_VEHICLE_BUS):
       if CP.flags & TeslaFlags.HW4_GEN2:
-        # Gen2 uses VCFRONT_lighting and SeatBeltStatus; UI_status2 is absent.
-        parsers[Bus.adas] = CANParser("tesla_model3_vehicle", [], CANBUS.vehicle)
+        # Gen2 body signals are received on the vehicle bus.
+        parsers[Bus.adas] = CANParser(
+          "tesla_model3_vehicle",
+          [
+            ("VCFRONT_lighting", 10),
+            ("SeatBeltStatus", 5),
+            ("UI_status2", float("nan")),
+          ],
+          CANBUS.vehicle,
+        )
       else:
         parsers[Bus.adas] = CANParser("tesla_model3_vehicle", [("UI_status2", 2)], CANBUS.vehicle)
-        # Low-rate display telemetry must not create a second bus-off watchdog.
-        parsers[Bus.body] = CANParser("tesla_modely_hw4_perception", [("VCSEC_TPMSDisplay", float("nan"))], CANBUS.vehicle)
+
+      # Low-rate display telemetry must not create a second bus-off watchdog.
+      parsers[Bus.body] = CANParser("tesla_modely_hw4_perception", [("VCSEC_TPMSDisplay", float("nan"))], CANBUS.vehicle)
     return parsers

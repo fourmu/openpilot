@@ -104,7 +104,7 @@ static void tesla_rx_hook(const CANPacket_t *to_push) {
 
     // DAS_steeringControl: detect stock steering control (LDA, ELDA, Autopark)
     if (addr == 0x488) {
-      int steering_control_type = (GET_BYTE(to_push, 2) >> 5) & 0x7;
+      int steering_control_type = GET_BYTE(to_push, 2) >> 6;
       bool tesla_stock_steering_control_now = steering_control_type != 0;  // any non-NONE
 
       // Always respect the DAS's steering commands, including emergency evasive steering.
@@ -181,7 +181,7 @@ static bool tesla_tx_hook(const CANPacket_t *to_send) {
     // We use 1/10 deg as a unit here
     int raw_angle_can = ((GET_BYTE(to_send, 0) & 0x7FU) << 8) | GET_BYTE(to_send, 1);
     int desired_angle = raw_angle_can - 16384;
-    int steer_control_type = (GET_BYTE(to_send, 2) >> 5) & 0x7;
+    int steer_control_type = GET_BYTE(to_send, 2) >> 6;
     const int angle_ctrl_type = tesla_get_steer_ctrl_type(1);
     const int lkas_ctrl_type = tesla_get_steer_ctrl_type(2);
     bool steer_control_enabled = (steer_control_type == angle_ctrl_type) ||  // ANGLE_CONTROL
