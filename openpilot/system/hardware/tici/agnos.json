@@ -69,7 +69,7 @@
   },
   {
     "name": "system",
-    "url": "https://github.com/ajouatom/agnos-builder/releases/download/agnos-19.8-carrot-bt2-hw45/system-af5c43c3abdeb0a93fe156204375ada7fc4c124f5cccd409888fba0ad4c2bd85.img.xz",
+    "url": "https://github.com/fourmu/agnos-builder/releases/download/agnos-19.8-carrot-bt2-hw45/system-af5c43c3abdeb0a93fe156204375ada7fc4c124f5cccd409888fba0ad4c2bd85.img.xz",
     "compressed_hash": "f4b84549801ec756929918a45f5418e1e9f363e4679b5c368bc3d7e30966c386",
     "compressed_size": 1008989176,
     "hash": "0579197883f316dbed64ccecd83bd358082ff73ebe4a6d546008ec3a4dd978a9",
