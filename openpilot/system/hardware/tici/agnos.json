@@ -69,15 +69,15 @@
   },
   {
     "name": "system",
-    "url": "https://github.com/ajouatom/agnos-builder/releases/download/agnos-19.8-carrot-bt1/system-375c5d22335770ac08750660bb5b29a3331c550d6a9875b35f36b88af792ea44.img.xz",
-    "compressed_hash": "077d42186def98025ffad9723774c96f45da10c87cc6fedbc58d0cf4fa65ffd4",
-    "compressed_size": 1010655092,
-    "hash": "a67410a888105ecce7bcc05e17cda77fd10572aa4380e9de242a7c92f3497114",
-    "hash_raw": "375c5d22335770ac08750660bb5b29a3331c550d6a9875b35f36b88af792ea44",
+    "url": "https://github.com/ajouatom/agnos-builder/releases/download/agnos-19.8-carrot-bt2/system-af5c43c3abdeb0a93fe156204375ada7fc4c124f5cccd409888fba0ad4c2bd85.img.xz",
+    "compressed_hash": "f4b84549801ec756929918a45f5418e1e9f363e4679b5c368bc3d7e30966c386",
+    "compressed_size": 1008989176,
+    "hash": "0579197883f316dbed64ccecd83bd358082ff73ebe4a6d546008ec3a4dd978a9",
+    "hash_raw": "af5c43c3abdeb0a93fe156204375ada7fc4c124f5cccd409888fba0ad4c2bd85",
     "size": 4718592000,
     "sparse": true,
     "full_check": false,
     "has_ab": true,
-    "ondevice_hash": "b724b33ff5ecae563221ed6a680ce2a9c2a85cf57247928a353a0d124e9caeb9"
+    "ondevice_hash": "88c17c7b0af58c5c3989bb4156e2d12a585c58ade5cdbfe903055e4c88f618ef"
   }
 ]
