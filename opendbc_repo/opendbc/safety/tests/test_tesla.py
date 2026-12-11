@@ -83,11 +83,13 @@ class TestTeslaSafetyBase(common.PandaCarSafetyTest, common.AngleSteeringSafetyT
     self.safety.init_tests()
     # TX remains blocked until a real DI_state frame confirms vehicle state.
     self.assertTrue(self._rx(self._vehicle_moving_msg(0.0)))
+    self.safety.set_controls_allowed(False)
 
   def _reset_safety_hooks(self):
     super()._reset_safety_hooks()
     self.safety.init_tests()
     self.assertTrue(self._rx(self._vehicle_moving_msg(0.0)))
+    self.safety.set_controls_allowed(False)
 
   def _long_control_msg(self, set_speed, acc_state=0, jerk_limits=(0, 0), accel_limits=(0, 0), aeb_event=0, bus=0):
     values = {
