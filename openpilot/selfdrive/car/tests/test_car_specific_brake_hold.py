@@ -2,6 +2,18 @@ from unittest.mock import patch
 
 from openpilot.cereal import car, log
 from opendbc.car import structs
+import openpilot.common.params as params_module
+
+# The offline signal-validation runner supplies isolated Params without device
+# storage. Multilang only needs a deterministic language value during import.
+if not hasattr(params_module.Params(), "get"):
+  class ParamsWithLanguage(params_module.Params):
+    def get(self, key):
+      assert key == "LanguageSetting", key
+      return "main_en"
+
+  params_module.Params = ParamsWithLanguage
+
 from openpilot.selfdrive.car.car_specific import CarSpecificEvents
 
 
