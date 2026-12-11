@@ -78,6 +78,16 @@ class TestTeslaSafetyBase(common.PandaCarSafetyTest, common.AngleSteeringSafetyT
     values = {"DI_cruiseState": 2 if enable else 0}
     return self.packer.make_can_msg_panda("DI_state", 0, values)
 
+  def _set_safety_hooks(self, flags):
+    self.safety.set_safety_hooks(CarParams.SafetyModel.tesla, flags)
+    self.safety.init_tests()
+    # TX remains blocked until a real DI_state frame confirms vehicle state.
+    self.assertTrue(self._rx(self._pcm_status_msg(False)))
+
+  def _reset_safety_hooks(self):
+    super()._reset_safety_hooks()
+    self.assertTrue(self._rx(self._pcm_status_msg(False)))
+
   def _long_control_msg(self, set_speed, acc_state=0, jerk_limits=(0, 0), accel_limits=(0, 0), aeb_event=0, bus=0):
     values = {
       "DAS_setSpeed": set_speed,
@@ -191,8 +201,14 @@ class TestTeslaStockSafety(TestTeslaSafetyBase):
   def setUp(self):
     super().setUp()
     self.safety = libsafety_py.libsafety
+    self._set_safety_hooks(0)
+
+  def test_startup_blocks_tx_until_first_di_state(self):
     self.safety.set_safety_hooks(CarParams.SafetyModel.tesla, 0)
     self.safety.init_tests()
+    self.assertFalse(self._tx(self._angle_cmd_msg(0, False)))
+    self.assertTrue(self._rx(self._pcm_status_msg(False)))
+    self.assertTrue(self._tx(self._angle_cmd_msg(0, False)))
 
   def test_cancel(self):
     for acc_state in range(16):
@@ -213,8 +229,7 @@ class TestTeslaLongitudinalSafety(TestTeslaSafetyBase):
   def setUp(self):
     super().setUp()
     self.safety = libsafety_py.libsafety
-    self.safety.set_safety_hooks(CarParams.SafetyModel.tesla, TeslaSafetyFlags.LONG_CONTROL)
-    self.safety.init_tests()
+    self._set_safety_hooks(TeslaSafetyFlags.LONG_CONTROL)
 
   def test_no_aeb(self):
     for aeb_event in range(4):
@@ -224,8 +239,7 @@ class TestTeslaLongitudinalSafety(TestTeslaSafetyBase):
     for flags in (1, 3, 5, 7):
       for accel in (0.0, 1.0, -1.0, 2.1, -3.6):
         with self.subTest(flags=flags, accel=accel):
-          self.safety.set_safety_hooks(CarParams.SafetyModel.tesla, flags)
-          self.safety.init_tests()
+          self._set_safety_hooks(flags)
           self.safety.set_controls_allowed(False)
           self.assertEqual(self._tx(self._accel_msg(accel)), accel == 0.0)
           self.assertFalse(self.safety.get_controls_allowed())
@@ -312,8 +326,7 @@ class TestTeslaAutoSpeedLimitSafety(TestTeslaLongitudinalSafety):
 
   def setUp(self):
     super().setUp()
-    self.safety.set_safety_hooks(CarParams.SafetyModel.tesla, TeslaSafetyFlags.LONG_CONTROL | TeslaSafetyFlags.AUTO_SPEED_LIMIT)
-    self.safety.init_tests()
+    self._set_safety_hooks(TeslaSafetyFlags.LONG_CONTROL | TeslaSafetyFlags.AUTO_SPEED_LIMIT)
 
   def test_speed_wheel_requires_template_and_controls(self):
     self.safety.set_controls_allowed(True)
@@ -358,8 +371,7 @@ class TestTeslaAutoSpeedLimitSafety(TestTeslaLongitudinalSafety):
   def test_speed_wheel_requires_longitudinal_and_feature_flags(self):
     for flags in (0, TeslaSafetyFlags.LONG_CONTROL, TeslaSafetyFlags.AUTO_SPEED_LIMIT):
       with self.subTest(flags=flags):
-        self.safety.set_safety_hooks(CarParams.SafetyModel.tesla, flags)
-        self.safety.init_tests()
+        self._set_safety_hooks(flags)
         self.assertTrue(self._rx(self._speed_wheel_msg()))
         self.safety.set_controls_allowed(True)
         self.assertFalse(self._tx(self._speed_wheel_msg(1)))
