@@ -91,6 +91,7 @@ class CarState(CarStateBase):
     self._tesla_speed_resume_down_nanos = 0
     self._tesla_speed_resume_wait_idle = False
     self._wheel_button_queue: list = []
+    self._raw_speed_wheel_seen = False
     self._wheel_button_release_pending = None
     self._prev_cluster_speed_ms = None
     self._prev_cluster_enabled = False
@@ -133,6 +134,7 @@ class CarState(CarStateBase):
     if len(data) != 8 or (data[0] & 0x03) != 1:
       return
 
+    self._raw_speed_wheel_seen = True
     raw_tick = data[3] & 0x3F
     if raw_tick == 0:
       self.tesla_speed_button_template = bytes(data)
@@ -405,7 +407,8 @@ class CarState(CarStateBase):
     # ever applying a same-size relative nudge on top of whatever
     # v_cruise_kph happens to be.
     FLICK_SNAP_UNIT = 5
-    if (self.CP.openpilotLongitudinalControl and self._prev_cluster_enabled and ret.cruiseState.enabled and self._prev_cluster_speed_ms is not None
+    if (self.CP.openpilotLongitudinalControl and not self._raw_speed_wheel_seen
+        and self._prev_cluster_enabled and ret.cruiseState.enabled and self._prev_cluster_speed_ms is not None
         and self._scroll_wheel_grace_frames > 0 and pending_units is not None):
       cluster_delta = ret.cruiseState.speedCluster - self._prev_cluster_speed_ms
       cluster_steps = round(cluster_delta / unit_ms)

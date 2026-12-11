@@ -332,6 +332,7 @@ class TestTeslaFingerprint(unittest.TestCase):
         car_state = CarState.__new__(CarState)
         car_state.CP = SimpleNamespace(openpilotLongitudinalControl=True)
         car_state._wheel_button_queue = []
+        car_state._raw_speed_wheel_seen = False
         car_state._wheel_button_release_pending = None
         car_state._tesla_speed_resume_wait_idle = False
         car_state._tesla_speed_resume_up_nanos = 0
@@ -339,6 +340,7 @@ class TestTeslaFingerprint(unittest.TestCase):
         car_state.tesla_manual_speed_adjustment_counter = 0
 
         car_state.observe_speed_wheel_frame(bytes((1, 0, 0, tick, 0, 0, 0, 0)), 1_000_000_000)
+        self.assertTrue(car_state._raw_speed_wheel_seen)
         pressed = car_state.drain_wheel_button_events()
         released = car_state.drain_wheel_button_events()
 
@@ -354,6 +356,7 @@ class TestTeslaFingerprint(unittest.TestCase):
     car_state = CarState.__new__(CarState)
     car_state.CP = SimpleNamespace(openpilotLongitudinalControl=False)
     car_state._wheel_button_queue = []
+    car_state._raw_speed_wheel_seen = False
     car_state._wheel_button_release_pending = None
     car_state._tesla_speed_resume_wait_idle = False
     car_state._tesla_speed_resume_up_nanos = 0
