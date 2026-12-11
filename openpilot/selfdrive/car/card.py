@@ -336,6 +336,7 @@ class Car:
 
     if hasattr(self.CI.CS, "vCruiseKphReal"):
       self.CI.CS.vCruiseKphReal = self.v_cruise_helper.v_cruise_kph
+      self.CI.CS.cruiseAvailableDebounced = self.v_cruise_helper._available_debounced
 
     self.CI.CS.softHoldActive = CS.softHoldActive
     state_done_ns = time.monotonic_ns()

@@ -98,6 +98,7 @@ class CarState(CarStateBase):
     self._prev_scroll_wheel_pressed = False
     self._scroll_wheel_grace_frames = 0
     self._prev_cruise_available = False
+    self.cruiseAvailableDebounced = False
     self._engage_sync_pending = False
     self.vCruiseKphReal: float | None = None
     self._turn_stalk_direction = 0
@@ -315,25 +316,11 @@ class CarState(CarStateBase):
     ret.cruiseState.available = cruise_state == "STANDBY" or ret.cruiseState.enabled
     ret.cruiseState.standstill = False  # This needs to be false, since we can resume from stop without sending anything special
 
-    # Engage-time resync: cruise.py resets v_cruise_kph to vEgoCluster
-    # (v_ego_kph_set) on every cruiseState.available rising edge (see
-    # update_v_cruise's "v_cruise_kph = self.v_ego_kph_set"), not to this
-    # car's own remembered cruise set-speed -- so without this, a drive can
-    # start with v_cruise_kph tens of km/h away from what the car's own
-    # display (speedCluster) already shows. One frame after the edge, once
-    # vCruiseKphReal reflects cruise.py's reset (see __init__ comment),
-    # queue however many pulses walk v_cruise_kph from that reset value up
-    # to speedCluster.
-    #
-    # cruiseState.available can flap (STANDBY <-> off) several times in the
-    # first second or two of a drive, e.g. releasing the brake before the
-    # accelerator is pressed, well before the driver ever presses SET -- and
-    # cruise.py's own reset fires on every single one of those edges too,
-    # unconditionally overwriting v_cruise_kph each time. So every new
-    # rising edge drops whatever's still queued/undrained from a previous
-    # one before arming its own fresh resync -- only the last edge before
-    # things settle ever gets to fully drain, matching cruise.py's own
-    # "last reset wins" behavior exactly.
+    # Engage-time resync: use the same debounced availability state as
+    # VCruiseCarrot. The raw Tesla DI_state bit can flap while settling at
+    # low speed; arming a wheel resync from those transient edges would
+    # undo the 50-frame debounce and create unnecessary speed-button pulses.
+    # card.py mirrors the helper's accepted state here after each update.
     unit_ms = CV.KPH_TO_MS if cruise_is_kph else CV.MPH_TO_MS
     # self.vCruiseKphReal is always in km/h (see its docstring), unlike
     # speedCluster/_prev_cluster_speed_ms which are in m/s -- so, unlike
@@ -362,7 +349,7 @@ class CarState(CarStateBase):
           self._wheel_button_queue.extend([sync_bt] * min(abs(sync_diff), 60))
           pending_units = target_units
         self._engage_sync_pending = False
-    if self.CP.openpilotLongitudinalControl and ret.cruiseState.available and not self._prev_cruise_available:
+    if self.CP.openpilotLongitudinalControl and self.cruiseAvailableDebounced and not self._prev_cruise_available:
       # Drop only the not-yet-started queue; leave any single press already
       # in flight (self._wheel_button_release_pending) alone so its release
       # still follows -- clearing that too would leave cruise.py's button
@@ -370,7 +357,7 @@ class CarState(CarStateBase):
       # long-press timeout fired and misread it as a held button.
       self._wheel_button_queue.clear()
       self._engage_sync_pending = True
-    self._prev_cruise_available = ret.cruiseState.available
+    self._prev_cruise_available = self.cruiseAvailableDebounced
 
     # Fallback scroll-wheel detection (see __init__ comment): when the raw
     # 0x3C2 frame never arrives (no bus-1 tap), fall back to watching the
