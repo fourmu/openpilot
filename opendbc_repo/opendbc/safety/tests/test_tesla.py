@@ -86,6 +86,7 @@ class TestTeslaSafetyBase(common.PandaCarSafetyTest, common.AngleSteeringSafetyT
 
   def _reset_safety_hooks(self):
     super()._reset_safety_hooks()
+    self.safety.init_tests()
     self.assertTrue(self._rx(self._pcm_status_msg(False)))
 
   def _long_control_msg(self, set_speed, acc_state=0, jerk_limits=(0, 0), accel_limits=(0, 0), aeb_event=0, bus=0):
@@ -249,7 +250,6 @@ class TestTeslaLongitudinalSafety(TestTeslaSafetyBase):
     for cause in ("cruise", "brake", "gas"):
       with self.subTest(cause=cause):
         self._reset_safety_hooks()
-        self.safety.init_tests()
         self.assertTrue(self._rx(self._pcm_status_msg(True)))
         self.assertTrue(self.safety.get_controls_allowed())
         self.assertTrue(self._tx(self._accel_msg(1.0)))
@@ -389,7 +389,6 @@ class TestTeslaAutoSpeedLimitSafety(TestTeslaLongitudinalSafety):
     for bus, data in invalid_templates:
       with self.subTest(bus=bus, data=data):
         self._reset_safety_hooks()
-        self.safety.init_tests()
         self.safety.set_controls_allowed(True)
         self.assertTrue(self._rx(libsafety_py.make_CANPacket(MSG_VCLEFT_SWITCH_STATUS, bus, data)))
         self.assertFalse(self._tx(self._speed_wheel_msg(1)))
