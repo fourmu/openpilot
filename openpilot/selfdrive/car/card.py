@@ -334,6 +334,9 @@ class Car:
     CS.useLaneLineSpeed = self.v_cruise_helper.useLaneLineSpeedApply
     CS.carrotCruise = 1 if self.v_cruise_helper.carrot_cruise_active else 0
 
+    if hasattr(self.CI.CS, "vCruiseKphReal"):
+      self.CI.CS.vCruiseKphReal = self.v_cruise_helper.v_cruise_kph
+
     self.CI.CS.softHoldActive = CS.softHoldActive
     state_done_ns = time.monotonic_ns()
     self.card_diag_stage_current = {

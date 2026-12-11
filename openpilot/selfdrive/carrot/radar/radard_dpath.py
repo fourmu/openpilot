@@ -187,11 +187,12 @@ def main() -> None:
       CP.brand, CP.radarUnavailable, Params().get_int("EnableRadarTracks"))):
     poll = ["modelV2", "liveTracks"]
 
+  optional_signals = ["livePose"] + (["liveTracks"] if CP.radarUnavailable else [])
   sm = messaging.SubMaster(
     ["modelV2", "carState", "liveTracks", "livePose"],
     poll=poll,
-    ignore_alive=["livePose"],
-    ignore_valid=["livePose"],
+    ignore_alive=optional_signals,
+    ignore_valid=optional_signals,
   )
   pm = messaging.PubMaster(["radarState"])
   radar = DPathRadarD(CP)

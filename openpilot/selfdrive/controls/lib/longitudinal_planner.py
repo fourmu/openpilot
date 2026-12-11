@@ -21,6 +21,7 @@ from openpilot.selfdrive.controls.lib.longitudinal_preview import (
   apply_preview_target,
   clip_preview_offset,
   get_lead_preview_request,
+  VISION_LEAD_PREVIEW_MIN_PROB,
   rate_limit_preview,
 )
 from openpilot.selfdrive.controls.lib.turn_accel import get_future_curvature, limit_accel_in_turns
@@ -359,9 +360,10 @@ class LongitudinalPlanner:
       carrot.myDrivingMode,
       lead_status=(
         preview_enabled
-        and lead.status
-        and lead.radar
-        and lead.radarTrackId >= 0
+        and (
+          (lead.radar and lead.radarTrackId >= 0)
+          or lead.modelProb >= VISION_LEAD_PREVIEW_MIN_PROB
+        )
       ),
       a_lead=lead.aLeadK,
       a_ego=sm['carState'].aEgo,

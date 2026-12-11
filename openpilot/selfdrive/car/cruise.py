@@ -160,6 +160,8 @@ from openpilot.common.params import Params
 #EventName = log.OnroadEvent.EventName
 
 class VCruiseCarrot:
+  _AVAILABLE_DEBOUNCE_FRAMES = 50
+
   def __init__(self, CP):
     self.CP = CP
     self.bluetooth_commands = CommandReader('cruise')
@@ -216,6 +218,8 @@ class VCruiseCarrot:
     self._v_cruise_kph_at_brake = 0
     self.stock_adopt_kph = 0.  # set by card from Hyundai CAN-FD carstate: stock SCC set speed while a restart hand-over waits
     self.cruise_state_available_last = False
+    self._available_debounced = False
+    self._available_debounce_frames = 0
 
     self._paddle_decel_active = False
     self._paddle_resume_kph = 0  # PaddleMode 2: set speed to restore after a rolling hand-off to a stop (0 = none)
@@ -403,8 +407,21 @@ class VCruiseCarrot:
       #self.events.append(EventName.buttonCancel)
       self._cruise_ready = True if self._activate_cruise == -2 else False
 
+    if self.CP.openpilotLongitudinalControl:
+      prev_available_debounced = self._available_debounced
+      if CS.cruiseState.available == self._available_debounced:
+        self._available_debounce_frames = 0
+      else:
+        self._available_debounce_frames += 1
+        if self._available_debounce_frames >= self._AVAILABLE_DEBOUNCE_FRAMES:
+          self._available_debounced = CS.cruiseState.available
+          self._available_debounce_frames = 0
+      just_became_available = self._available_debounced and not prev_available_debounced
+    else:
+      just_became_available = not self.cruise_state_available_last
+
     if CS.cruiseState.available:
-      if not self.cruise_state_available_last:
+      if just_became_available:
         self._lat_enabled = True
         v_cruise_kph = self.v_ego_kph_set
       v_cruise_kph = self._adopt_stock_cruise(CC, v_cruise_kph)
@@ -421,9 +438,10 @@ class VCruiseCarrot:
         else:
           if pcm_speed is not None:
             v_cruise_kph = pcm_speed[0]
-          self.v_cruise_kph = np.clip(v_cruise_kph, 30, self._cruise_speed_max)
+          min_kph = self._cruise_speed_min if self.CP.openpilotLongitudinalControl else 30
+          self.v_cruise_kph = np.clip(v_cruise_kph, min_kph, self._cruise_speed_max)
           self.v_cruise_cluster_kph = (
-            self.v_cruise_kph if pcm_speed is None else np.clip(pcm_speed[1], 30, self._cruise_speed_max)
+            self.v_cruise_kph if pcm_speed is None else np.clip(pcm_speed[1], min_kph, self._cruise_speed_max)
           )
     else:
       self.v_cruise_kph = np.clip(v_cruise_kph, self._cruise_speed_min, self._cruise_speed_max) #max(20, self.v_ego_kph_set) #V_CRUISE_UNSET
