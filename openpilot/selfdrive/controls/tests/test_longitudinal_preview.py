@@ -16,6 +16,7 @@ from openpilot.selfdrive.controls.lib.longitudinal_preview import (
   clip_preview_offset,
   get_lead_accel_mpc_request,
   get_lead_preview_request,
+  VISION_LEAD_PREVIEW_MIN_PROB,
   lead_accel_response_allowed,
   lead_accel_response_source_allowed,
   rate_limit_preview,
@@ -45,6 +46,25 @@ def mpc_request(level, *, source='lead0', enabled=True, lead_status=True,
     gap_margin=gap_margin,
     speed_error=speed_error,
   )
+
+
+@pytest.fixture
+def planner_lead_preview_gate():
+  planner_path = Path(__file__).resolve().parents[1] / "lib" / "longitudinal_planner.py"
+  tree = ast.parse(planner_path.read_text(encoding="utf-8"))
+  call = next(node for node in ast.walk(tree) if isinstance(node, ast.Call)
+              and isinstance(node.func, ast.Name) and node.func.id == "get_lead_preview_request")
+  expression = next(keyword.value for keyword in call.keywords if keyword.arg == "lead_status")
+  code = compile(ast.Expression(expression), str(planner_path), "eval")
+
+  def allowed(*, status=True, radar=False, track_id=-1, probability=0.0, preview_enabled=True):
+    return eval(code, {
+      "preview_enabled": preview_enabled,
+      "lead": SimpleNamespace(status=status, radar=radar, radarTrackId=track_id, modelProb=probability),
+      "VISION_LEAD_PREVIEW_MIN_PROB": VISION_LEAD_PREVIEW_MIN_PROB,
+    })
+
+  return allowed
 
 
 @pytest.fixture
@@ -120,6 +140,18 @@ def test_preview_uses_relative_acceleration_and_releases_when_matched():
   matched = preview_request(DRIVING_MODE_NORMAL, -0.5, a_ego=-0.5)
   assert matched.lead_accel_signal == 0.0
   assert matched.offset_s == 0.0
+
+
+def test_radarless_vision_lead_preview_requires_high_confidence(planner_lead_preview_gate):
+  assert planner_lead_preview_gate(status=True, probability=0.60)
+  assert not planner_lead_preview_gate(status=True, probability=0.599)
+  assert not planner_lead_preview_gate(status=False, probability=0.99)
+  assert not planner_lead_preview_gate(status=True, probability=0.99, preview_enabled=False)
+
+
+def test_radar_confirmed_lead_preview_does_not_need_vision_confidence(planner_lead_preview_gate):
+  assert planner_lead_preview_gate(status=True, radar=True, track_id=1, probability=0.0)
+  assert not planner_lead_preview_gate(status=True, radar=True, track_id=-1, probability=0.0)
 
 
 def test_preview_is_disabled_for_invalid_or_missing_lead():

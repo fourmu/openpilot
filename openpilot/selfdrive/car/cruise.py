@@ -319,6 +319,22 @@ class VCruiseCarrot:
           cruiseSpeed1 = self.nRoadLimitSpeed + self.autoRoadSpeedLimitOffset
       self._cruise_speed_table = [cruiseSpeed1, cruiseSpeed2, cruiseSpeed3, cruiseSpeed4, cruiseSpeed5]
 
+  def _update_available_debounce(self, available: bool) -> bool:
+    if self.CP.openpilotLongitudinalControl:
+      prev_available_debounced = self._available_debounced
+      if available == self._available_debounced:
+        self._available_debounce_frames = 0
+      else:
+        self._available_debounce_frames += 1
+        if self._available_debounce_frames >= self._AVAILABLE_DEBOUNCE_FRAMES:
+          self._available_debounced = available
+          self._available_debounce_frames = 0
+      return self._available_debounced and not prev_available_debounced
+    return not self.cruise_state_available_last
+
+  def _cruise_speed_floor(self) -> float:
+    return self._cruise_speed_min if self.CP.openpilotLongitudinalControl else 30
+
   def _update_carrot_man(self, sm):
     carrot_man = get_carrot_man(sm)
     if carrot_man is not None:
@@ -407,18 +423,7 @@ class VCruiseCarrot:
       #self.events.append(EventName.buttonCancel)
       self._cruise_ready = True if self._activate_cruise == -2 else False
 
-    if self.CP.openpilotLongitudinalControl:
-      prev_available_debounced = self._available_debounced
-      if CS.cruiseState.available == self._available_debounced:
-        self._available_debounce_frames = 0
-      else:
-        self._available_debounce_frames += 1
-        if self._available_debounce_frames >= self._AVAILABLE_DEBOUNCE_FRAMES:
-          self._available_debounced = CS.cruiseState.available
-          self._available_debounce_frames = 0
-      just_became_available = self._available_debounced and not prev_available_debounced
-    else:
-      just_became_available = not self.cruise_state_available_last
+    just_became_available = self._update_available_debounce(CS.cruiseState.available)
 
     if CS.cruiseState.available:
       if just_became_available:
@@ -438,7 +443,7 @@ class VCruiseCarrot:
         else:
           if pcm_speed is not None:
             v_cruise_kph = pcm_speed[0]
-          min_kph = self._cruise_speed_min if self.CP.openpilotLongitudinalControl else 30
+          min_kph = self._cruise_speed_floor()
           self.v_cruise_kph = np.clip(v_cruise_kph, min_kph, self._cruise_speed_max)
           self.v_cruise_cluster_kph = (
             self.v_cruise_kph if pcm_speed is None else np.clip(pcm_speed[1], min_kph, self._cruise_speed_max)
