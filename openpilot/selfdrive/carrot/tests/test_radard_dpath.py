@@ -234,10 +234,8 @@ def test_radarless_live_tracks_are_optional(monkeypatch) -> None:
 
 
 def test_radarless_model_time_does_not_use_missing_live_tracks_timestamp() -> None:
-  cp = _cp(brand="tesla", ext_flags=0, radar_unavailable=True)
-  assert radar_to_model_time_s(cp, 123.4, 0.0) == 0.0
-  radar_cp = _cp(brand="tesla", ext_flags=0, radar_unavailable=False)
-  assert radar_to_model_time_s(radar_cp, 123.4, 123.3) == pytest.approx(0.1)
+  assert radar_to_model_time_s(True, 123.4, 0.0) == 0.0
+  assert radar_to_model_time_s(False, 123.4, 123.3) == pytest.approx(0.1)
 
 
 def test_live_tracks_only_wake_does_not_touch_radar_state(monkeypatch) -> None:
