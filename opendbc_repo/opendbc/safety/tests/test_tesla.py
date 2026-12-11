@@ -67,7 +67,10 @@ class TestTeslaSafetyBase(common.PandaCarSafetyTest, common.AngleSteeringSafetyT
     return self.packer.make_can_msg_panda("DI_speed", 0, values)
 
   def _vehicle_moving_msg(self, speed: float):
-    values = {"DI_cruiseState": 3 if speed <= self.STANDSTILL_THRESHOLD else 2}
+    values = {
+      "DI_cruiseState": 3 if speed <= self.STANDSTILL_THRESHOLD else 2,
+      "DI_autoparkState": 0,
+    }
     return self.packer.make_can_msg_panda("DI_state", 0, values)
 
   def _user_gas_msg(self, gas):
@@ -75,7 +78,7 @@ class TestTeslaSafetyBase(common.PandaCarSafetyTest, common.AngleSteeringSafetyT
     return self.packer.make_can_msg_panda("DI_systemStatus", 0, values)
 
   def _pcm_status_msg(self, enable):
-    values = {"DI_cruiseState": 2 if enable else 0}
+    values = {"DI_cruiseState": 2 if enable else 0, "DI_autoparkState": 0}
     return self.packer.make_can_msg_panda("DI_state", 0, values)
 
   def _set_safety_hooks(self, flags):
