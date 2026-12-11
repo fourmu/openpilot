@@ -582,7 +582,13 @@ class CarState(CarStateBase):
     # raw 0x3C2 vehicle-bus frame in interface.py) become accelCruise/
     # decelCruise button pulses here so the physical wheel actually moves
     # openpilot's own v_cruise, matching stalk +/- buttons on other cars.
-    ret.buttonEvents = [*ret.buttonEvents, *self.drain_wheel_button_events()]
+    wheel_button_events = self.drain_wheel_button_events()
+    if wheel_button_events:
+      existing_button_events = [
+        structs.CarState.ButtonEvent(type=event.type, pressed=event.pressed)
+        for event in ret.buttonEvents
+      ]
+      ret.buttonEvents = existing_button_events + wheel_button_events
     # ToDo: add Gap adjust button
 
     # Messages needed by carcontroller
