@@ -360,6 +360,7 @@ class LongitudinalPlanner:
       carrot.myDrivingMode,
       lead_status=(
         preview_enabled
+        and lead.status
         and (
           (lead.radar and lead.radarTrackId >= 0)
           or lead.modelProb >= VISION_LEAD_PREVIEW_MIN_PROB
