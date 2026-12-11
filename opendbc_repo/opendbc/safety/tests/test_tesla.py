@@ -84,14 +84,14 @@ class TestTeslaSafetyBase(common.PandaCarSafetyTest, common.AngleSteeringSafetyT
   def _set_safety_hooks(self, flags):
     self.safety.set_safety_hooks(CarParams.SafetyModel.tesla, flags)
     self.safety.init_tests()
-    # Confirm the real vehicle state without pre-engaging cruise.
-    self.assertTrue(self._rx(self._pcm_status_msg(False)))
+    # Confirm the real vehicle state while retaining the standstill baseline.
+    self.assertTrue(self._rx(self._vehicle_moving_msg(0.0))
     self.safety.set_controls_allowed(False)
 
   def _reset_safety_hooks(self):
     super()._reset_safety_hooks()
     self.safety.init_tests()
-    self.assertTrue(self._rx(self._pcm_status_msg(False)))
+    self.assertTrue(self._rx(self._vehicle_moving_msg(0.0)))
     self.safety.set_controls_allowed(False)
 
   def _long_control_msg(self, set_speed, acc_state=0, jerk_limits=(0, 0), accel_limits=(0, 0), aeb_event=0, bus=0):
@@ -255,6 +255,7 @@ class TestTeslaLongitudinalSafety(TestTeslaSafetyBase):
     for cause in ("cruise", "brake", "gas"):
       with self.subTest(cause=cause):
         self._reset_safety_hooks()
+        self.assertTrue(self._rx(self._pcm_status_msg(False)))
         self.assertTrue(self._rx(self._pcm_status_msg(True)))
         self.assertTrue(self.safety.get_controls_allowed())
         self.assertTrue(self._tx(self._accel_msg(1.0)))
