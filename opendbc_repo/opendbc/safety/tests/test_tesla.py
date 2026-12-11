@@ -206,6 +206,7 @@ class TestTeslaStockSafety(TestTeslaSafetyBase):
   def test_startup_blocks_tx_until_first_di_state(self):
     self.safety.set_safety_hooks(CarParams.SafetyModel.tesla, 0)
     self.safety.init_tests()
+    self._reset_angle_measurement(0.0)
     self.assertFalse(self._tx(self._angle_cmd_msg(0, False)))
     self.assertTrue(self._rx(self._pcm_status_msg(False)))
     self.assertTrue(self._tx(self._angle_cmd_msg(0, False)))
