@@ -1,6 +1,7 @@
 import re
 import time
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from opendbc.can import CANPacker
@@ -321,6 +322,47 @@ class TestTeslaFingerprint(unittest.TestCase):
         can_parsers[Bus.ap_party].ts_nanos["DAS_status"]["DAS_fusedSpeedLimit"] = timestamp
         self.assertEqual(car_state.update(can_parsers).speedLimit, 0.0)
         self.assertFalse(car_state.tesla_speed_limit_target_valid)
+
+  def test_oplc_scroll_wheel_generates_button_press_and_release(self):
+    for tick, expected in (
+      (0x01, structs.CarState.ButtonEvent.Type.accelCruise),
+      (0x3F, structs.CarState.ButtonEvent.Type.decelCruise),
+    ):
+      with self.subTest(tick=tick):
+        car_state = CarState.__new__(CarState)
+        car_state.CP = SimpleNamespace(openpilotLongitudinalControl=True)
+        car_state._wheel_button_queue = []
+        car_state._wheel_button_release_pending = None
+        car_state._tesla_speed_resume_wait_idle = False
+        car_state._tesla_speed_resume_up_nanos = 0
+        car_state._tesla_speed_resume_down_nanos = 0
+        car_state.tesla_manual_speed_adjustment_counter = 0
+
+        car_state.observe_speed_wheel_frame(bytes((1, 0, 0, tick, 0, 0, 0, 0)), 1_000_000_000)
+        pressed = car_state.drain_wheel_button_events()
+        released = car_state.drain_wheel_button_events()
+
+        self.assertEqual(len(pressed), 1)
+        self.assertEqual(pressed[0].type, expected)
+        self.assertTrue(pressed[0].pressed)
+        self.assertEqual(len(released), 1)
+        self.assertEqual(released[0].type, expected)
+        self.assertFalse(released[0].pressed)
+        self.assertEqual(car_state.tesla_manual_speed_adjustment_counter, 1)
+
+  def test_stock_longitudinal_does_not_synthesize_oplc_wheel_buttons(self):
+    car_state = CarState.__new__(CarState)
+    car_state.CP = SimpleNamespace(openpilotLongitudinalControl=False)
+    car_state._wheel_button_queue = []
+    car_state._wheel_button_release_pending = None
+    car_state._tesla_speed_resume_wait_idle = False
+    car_state._tesla_speed_resume_up_nanos = 0
+    car_state._tesla_speed_resume_down_nanos = 0
+    car_state.tesla_manual_speed_adjustment_counter = 0
+
+    car_state.observe_speed_wheel_frame(bytes.fromhex("0100000100000000"), 1_000_000_000)
+    self.assertEqual(car_state._wheel_button_queue, [])
+    self.assertEqual(car_state.drain_wheel_button_events(), [])
 
   def test_vehicle_bus_tpms_display(self):
     fingerprint = gen_empty_fingerprint()
