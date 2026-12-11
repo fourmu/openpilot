@@ -1,0 +1,42 @@
+name: Temporary HW45 R1 focused validation
+
+on:
+  push:
+    branches:
+      - work/carrot-wip-HW45-R1-rebuild
+
+permissions:
+  contents: read
+
+jobs:
+  focused-validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PYTHONPATH: .:opendbc_repo
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install Cython==3.2.9 setuptools scons pytest pytest-subtests numpy pycapnp cffi setproctitle requests pycryptodome zstandard pyserial parameterized jeepney pyzmq
+      - name: Build native CAN support and generate DBCs
+        run: |
+          scons -f tools/native_cpu/SConstruct -j2
+          python opendbc_repo/opendbc/dbc/generator/generator.py
+      - name: Build Tesla safety hooks
+        working-directory: opendbc_repo/opendbc/safety
+        run: |
+          gcc -shared -fPIC -Wall -Werror -nostdlib -fno-builtin -std=gnu11 -Wfatal-errors -Wno-pointer-to-int-cast -I. -Iboard tests/libsafety/safety.c -o tests/libsafety/libsafety.so
+      - name: Run focused Tesla and OPLC regressions
+        run: |
+          python -m pytest -q -c /dev/null --rootdir=. --noconftest \
+            opendbc_repo/opendbc/safety/tests/test_tesla.py \
+            opendbc_repo/opendbc/car/tesla/tests/test_tesla.py \
+            openpilot/selfdrive/car/tests/test_cruise_carrot_debounce.py \
+            openpilot/selfdrive/car/tests/test_car_specific_brake_hold.py \
+            openpilot/selfdrive/carrot/tests/test_radard_dpath.py \
+            openpilot/selfdrive/controls/tests/test_longitudinal_preview.py
