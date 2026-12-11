@@ -85,7 +85,7 @@ class TestTeslaSafetyBase(common.PandaCarSafetyTest, common.AngleSteeringSafetyT
     self.safety.set_safety_hooks(CarParams.SafetyModel.tesla, flags)
     self.safety.init_tests()
     # Confirm the real vehicle state while retaining the standstill baseline.
-    self.assertTrue(self._rx(self._vehicle_moving_msg(0.0))
+    self.assertTrue(self._rx(self._vehicle_moving_msg(0.0)))
     self.safety.set_controls_allowed(False)
 
   def _reset_safety_hooks(self):
