@@ -33,7 +33,7 @@ jobs:
           gcc -shared -fPIC -Wall -Werror -nostdlib -fno-builtin -std=gnu11 -Wfatal-errors -Wno-pointer-to-int-cast -I. -Iboard tests/libsafety/safety.c -o tests/libsafety/libsafety.so
       - name: Run focused Tesla and OPLC regressions
         run: |
-          python -m pytest -q -c /dev/null --rootdir=. --noconftest \
+          python tools/signal_validation/run.py \
             opendbc_repo/opendbc/safety/tests/test_tesla.py \
             opendbc_repo/opendbc/car/tesla/tests/test_tesla.py \
             openpilot/selfdrive/car/tests/test_cruise_carrot_debounce.py \
