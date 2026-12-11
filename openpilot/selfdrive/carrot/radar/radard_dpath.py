@@ -98,10 +98,17 @@ def _model_measurement_time_s(sm: messaging.SubMaster) -> float:
   return float(timestamp_eof_ns if timestamp_eof_ns > 0 else model_log_ns) * 1e-9
 
 
+def _radar_to_model_time_s(radar_unavailable: bool, model_time_s: float, radar_time_s: float) -> float:
+  # Radarless platforms have no liveTracks timestamp. Treat their model-only
+  # lead stream as already aligned instead of subtracting the zero timestamp.
+  return 0.0 if radar_unavailable else model_time_s - radar_time_s
+
+
 class DPathRadarD:
   """Own and publish radarState without importing controls.radard."""
 
   def __init__(self, CP: car.CarParams) -> None:
+    self.radar_unavailable = CP.radarUnavailable
     params = Params()
     enable_radar_tracks = effective_radar_track_mode(
       CP.brand,
@@ -138,13 +145,14 @@ class DPathRadarD:
       if model_time_s > 0.0
       else 1e-9 * max(sm.logMonoTime.values())
     )
+    radar_to_model_time_s = _radar_to_model_time_s(self.radar_unavailable, model_time_s, radar_time_s)
     output = self.controller.update(
       time_s=time_s,
       v_ego=float(sm["carState"].vEgo),
       radar_points=rr.points,
       model=sm["modelV2"],
       yaw_rate_rad_s=_yaw_rate(sm["livePose"]),
-      radar_to_model_time_s=model_time_s - radar_time_s,
+      radar_to_model_time_s=radar_to_model_time_s,
     )
     self.radar_state.leadOne = output.lead_one or empty_lead()
     self.radar_state.leadTwo = output.lead_two or empty_lead()
@@ -187,11 +195,12 @@ def main() -> None:
       CP.brand, CP.radarUnavailable, Params().get_int("EnableRadarTracks"))):
     poll = ["modelV2", "liveTracks"]
 
+  optional_signals = ["livePose"] + (["liveTracks"] if CP.radarUnavailable else [])
   sm = messaging.SubMaster(
     ["modelV2", "carState", "liveTracks", "livePose"],
     poll=poll,
-    ignore_alive=["livePose"],
-    ignore_valid=["livePose"],
+    ignore_alive=optional_signals,
+    ignore_valid=optional_signals,
   )
   pm = messaging.PubMaster(["radarState"])
   radar = DPathRadarD(CP)
@@ -203,10 +212,14 @@ def main() -> None:
       start, cpu_start = time.monotonic(), time.thread_time()
       radar.update(sm, sm["liveTracks"])
       radar.publish(pm)
-      diagnostics.record(context={'motion_backend': MOTION_BACKEND}, work_ms=(time.monotonic() - start) * 1000,
-                         thread_cpu_ms=(time.thread_time() - cpu_start) * 1000,
-                         model_age_ms=(start - sm.logMonoTime['modelV2'] * 1e-9) * 1000,
-                         tracks_age_ms=(start - sm.logMonoTime['liveTracks'] * 1e-9) * 1000)
+      diagnostic_values = {
+        'work_ms': (time.monotonic() - start) * 1000,
+        'thread_cpu_ms': (time.thread_time() - cpu_start) * 1000,
+        'model_age_ms': (start - sm.logMonoTime['modelV2'] * 1e-9) * 1000,
+      }
+      if not CP.radarUnavailable:
+        diagnostic_values['tracks_age_ms'] = (start - sm.logMonoTime['liveTracks'] * 1e-9) * 1000
+      diagnostics.record(context={'motion_backend': MOTION_BACKEND}, **diagnostic_values)
 
 
 if __name__ == "__main__":

@@ -88,7 +88,7 @@ def _load_polling_functions():
 
   path = Path(__file__).parents[1] / 'radar/radard_dpath.py'
   tree = ast.parse(path.read_text(encoding='utf8'))
-  names = {'bosch_radar_tracks_active', 'main'}
+  names = {'bosch_radar_tracks_active', 'main', '_radar_to_model_time_s'}
   nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
   assert {n.name for n in nodes} == names
   module = ModuleType('radard_polling_under_test')
@@ -107,6 +107,7 @@ def _load_polling_functions():
 
 radard_dpath = _load_polling_functions()
 bosch_radar_tracks_active = radard_dpath.bosch_radar_tracks_active
+radar_to_model_time_s = radard_dpath._radar_to_model_time_s
 
 BOSCH = int(HyundaiExtFlags.BOSCH_RADAR)
 
@@ -224,6 +225,17 @@ def test_bosch_radar_tracks_also_polls_live_tracks(monkeypatch, mode: int) -> No
 def test_non_bosch_cars_keep_the_single_model_poll(monkeypatch, cp, mode: int) -> None:
   sm, _ = _run_main(monkeypatch, cp, mode, [])
   assert sm.poll == "modelV2"
+
+
+def test_radarless_live_tracks_are_optional(monkeypatch) -> None:
+  sm, _ = _run_main(monkeypatch, _cp(brand="tesla", ext_flags=0, radar_unavailable=True), 1, [])
+  assert sm.ignore_alive == ["livePose", "liveTracks"]
+  assert sm.ignore_valid == ["livePose", "liveTracks"]
+
+
+def test_radarless_model_time_does_not_use_missing_live_tracks_timestamp() -> None:
+  assert radar_to_model_time_s(True, 123.4, 0.0) == 0.0
+  assert radar_to_model_time_s(False, 123.4, 123.3) == pytest.approx(0.1)
 
 
 def test_live_tracks_only_wake_does_not_touch_radar_state(monkeypatch) -> None:

@@ -185,6 +185,9 @@ class CarSpecificEvents:
             self.params.put_bool("AlwaysLateral", not self.params.get_bool("AlwaysLateral"))
           self.tesla_lkas_button_prev = button.pressed
 
+      if CS.brakeHoldActive and not CC.enabled and EventName.brakeHold in events.events:
+        events.events.remove(EventName.brakeHold)
+
     if CC.enabled:
       if self.vCruise_prev == 0 and CS.vCruise > 0:
         events.add(EventName.audioPrompt)
