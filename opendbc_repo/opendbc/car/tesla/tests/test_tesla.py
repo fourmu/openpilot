@@ -133,7 +133,8 @@ class TestTeslaFingerprint(unittest.TestCase):
     dbc = "tesla_model3_party"
     bus = CANBUS.party
     packer = CANPacker(dbc)
-    self.assertIn(0x1E5, parser.message_states)  # DAS_settings
+    self.assertIn(0x1E5, parser.message_states)  # VehicleStatus
+    self.assertIn(0x293, parser.message_states)  # DAS_settings
     self.assertIn(0x399, parsers[Bus.ap_party].message_states)
 
     base = time.monotonic_ns()
