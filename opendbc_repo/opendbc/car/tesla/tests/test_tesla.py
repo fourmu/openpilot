@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from opendbc.can import CANPacker
+from opendbc.can.parser import CANParser
 from opendbc.car import Bus, gen_empty_fingerprint, structs
 from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.selected_car import get_selected_car_platform
@@ -120,6 +121,40 @@ class TestTeslaFingerprint(unittest.TestCase):
     parsers[Bus.adas].vl["SeatBeltStatus"]["driverBuckleStatus"] = 0
     ret = car_state.update(parsers)
     self.assertTrue(ret.seatbeltUnlatched)
+
+  def test_hw4_gen2_vehicle_status_timeout(self):
+    dbc = "tesla_model3_party"
+    bus = CANBUS.party
+    packer = CANPacker(dbc)
+    parser = CANParser(dbc, [("VehicleStatus", 100), ("DAS_settings", 2)], bus)
+
+    base = time.monotonic_ns()
+    vehicle_status = packer.make_can_msg("VehicleStatus", bus, {})
+    das_settings = packer.make_can_msg("DAS_settings", bus, {})
+
+    # The packer starts counters at zero; send a second frame to establish
+    # the parser's expected counter sequence before checking validity.
+    parser.update([(base, [vehicle_status, das_settings])])
+    vehicle_status = packer.make_can_msg("VehicleStatus", bus, {})
+    das_settings = packer.make_can_msg("DAS_settings", bus, {})
+    parser.update([(base + 1_000_000, [vehicle_status, das_settings])])
+    self.assertTrue(parser.can_valid)
+
+    # Keep the party bus active while VehicleStatus alone stops arriving.
+    das_settings = packer.make_can_msg("DAS_settings", bus, {})
+    parser.update([(base + 120_000_000, [das_settings])])
+    self.assertFalse(parser.bus_timeout)
+
+    # CAN validity is debounced over CAN_INVALID_CNT consecutive checks.
+    for _ in range(5):
+      can_valid = parser.can_valid
+    self.assertFalse(can_valid)
+
+    # A fresh VehicleStatus frame restores parser validity.
+    vehicle_status = packer.make_can_msg("VehicleStatus", bus, {})
+    das_settings = packer.make_can_msg("DAS_settings", bus, {})
+    parser.update([(base + 130_000_000, [vehicle_status, das_settings])])
+    self.assertTrue(parser.can_valid)
 
   def test_model_3_and_y_manual_selection_enables_control(self):
     for candidate in (CAR.TESLA_MODEL_3, CAR.TESLA_MODEL_Y):
