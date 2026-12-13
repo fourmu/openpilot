@@ -5,7 +5,6 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from opendbc.can import CANPacker
-from opendbc.can.parser import CANParser
 from opendbc.car import Bus, gen_empty_fingerprint, structs
 from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.selected_car import get_selected_car_platform
@@ -123,10 +122,19 @@ class TestTeslaFingerprint(unittest.TestCase):
     self.assertTrue(ret.seatbeltUnlatched)
 
   def test_hw4_gen2_vehicle_status_timeout(self):
+    fingerprint = gen_empty_fingerprint()
+    fingerprint[CANBUS.autopilot_party][0x399] = 8
+    fingerprint[CANBUS.vehicle][0x3F5] = 8
+    CP = CarInterface.get_params(CAR.TESLA_MODEL_Y, fingerprint, [], False, False, False)
+    parsers = CarState.get_can_parsers(CP)
+    parser = parsers[Bus.party]
+
+    # Exercise the production Gen2 parser configuration, not a duplicated message list.
     dbc = "tesla_model3_party"
     bus = CANBUS.party
     packer = CANPacker(dbc)
-    parser = CANParser(dbc, [("VehicleStatus", 100), ("DAS_settings", 2)], bus)
+    self.assertIn(0x1E5, parser.message_states)  # DAS_settings
+    self.assertIn(0x399, parsers[Bus.ap_party].message_states)
 
     base = time.monotonic_ns()
     vehicle_status = packer.make_can_msg("VehicleStatus", bus, {})
