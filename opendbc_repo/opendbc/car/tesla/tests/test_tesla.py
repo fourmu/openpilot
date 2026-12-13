@@ -212,8 +212,11 @@ class TestTeslaFingerprint(unittest.TestCase):
     ret = update_at(base + 1_000_000, include_vehicle_status=True)
     self.assertTrue(ret.canValid)
 
-    # Keep the party bus active while VehicleStatus expires.
+    # Keep the party bus active while VehicleStatus expires. The parser's
+    # production validity debounce requires five consecutive can_valid checks.
     ret = update_at(base + 120_000_000)
+    for i in range(1, 5):
+      ret = update_at(base + (120 + i * 10) * 1_000_000)
     self.assertFalse(ret.canValid)
     self.assertFalse(ret.canTimeout)
 
