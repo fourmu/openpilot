@@ -100,6 +100,7 @@ class TestTeslaFingerprint(unittest.TestCase):
     legacy_status["DAS_forwardCollisionWarning"] = 1
 
     ret = car_state.update(parsers)
+    self.assertNotIn(0x311, parsers[Bus.party].message_states)
     self.assertAlmostEqual(ret.speedLimit, 80.0)
     self.assertTrue(ret.stockFcw)
     self.assertTrue(ret.stockAeb)
