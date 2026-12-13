@@ -64,6 +64,29 @@ class TestAlerts:
     assert translated_alert.alert_text_2 == f"translated:{source_alert.alert_text_2}"
     assert not source_alert.alert_text_1.startswith("translated:")
 
+  def test_can_error_alert_includes_invalid_gen2_message(self, monkeypatch):
+    can_parser_result = "VehicleStatus 0x1E5"
+    monkeypatch.setattr(events_module, "Params", lambda: type("ParamsStub", (), {
+      "get": lambda self, key: can_parser_result if key == "CanParserResult" else None,
+      "get_int": lambda self, key: 0,
+      "get_bool": lambda self, key: False,
+    })())
+
+    event_name = log.OnroadEvent.EventName.canError
+    events = Events()
+    events.add(event_name)
+    # car_parser_result has a one-second creation delay; advance only this
+    # event's counter so the test can inspect its resulting alert immediately.
+    events.event_counters[event_name] = 100
+    alert, = events.create_alerts(
+      [ET.PERMANENT],
+      [self.CP, self.CS, self.sm, True, 0, log.LongitudinalPersonality.standard],
+    )
+
+    assert alert.alert_text_1 == "CAN Error: Check Connections!!"
+    assert alert.alert_text_2 == can_parser_result
+    assert alert.alert_size == AlertSize.mid
+
   def test_alert_translation_catalogs_complete(self):
     alert_entries = extract_strings([ALERTS_FILE], BASEDIR, ALERT_TRANSLATION_CALL_ARGS)
     alert_sources = {entry.msgid for entry in alert_entries}
