@@ -27,3 +27,4 @@ jobs:
             opendbc_repo/opendbc/car/tesla/tests/test_tesla.py::TestTeslaFingerprint::test_hw4_gen2_required_carstate_messages \
             opendbc_repo/opendbc/car/tesla/tests/test_tesla.py::TestTeslaFingerprint::test_hw4_gen2_vehicle_status_timeout \
             opendbc_repo/opendbc/car/tesla/tests/test_tesla.py::TestTeslaFingerprint::test_hw4_gen2_interface_can_valid_timeout_and_recovery
+            openpilot/selfdrive/selfdrived/tests/test_alerts.py::TestAlerts::test_can_error_alert_includes_invalid_gen2_message
