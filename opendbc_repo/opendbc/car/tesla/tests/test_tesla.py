@@ -169,6 +169,59 @@ class TestTeslaFingerprint(unittest.TestCase):
     parser.update([(base + 170_000_000, [vehicle_status, das_settings])])
     self.assertTrue(parser.can_valid)
 
+  def test_hw4_gen2_interface_can_valid_timeout_and_recovery(self):
+    fingerprint = gen_empty_fingerprint()
+    fingerprint[CANBUS.autopilot_party][0x399] = 8
+    fingerprint[CANBUS.vehicle][0x3F5] = 8
+    CP = CarInterface.get_params(CAR.TESLA_MODEL_Y, fingerprint, [], False, False, False)
+    parser = CarState.get_can_parsers(CP)[Bus.party]
+    packer = CANPacker("tesla_model3_party")
+
+    # Exercise Tesla's real update override and the common interface CAN-validity
+    # aggregation without constructing a controller or invoking CAN transmission.
+    class StubCarState:
+      def __init__(self):
+        self.traffic_control = None
+        self.out = SimpleNamespace(vEgoCluster=0.0)
+        self.cluster_speed_hyst_gap = 0.0
+        self.cluster_min_speed = 0.0
+
+      def update(self, _parsers):
+        return SimpleNamespace(
+          vEgoCluster=0.0, vEgo=0.0,
+          cruiseState=SimpleNamespace(speedCluster=0.0, speed=0.0),
+          buttonEvents=[],
+        )
+
+      def update_button_enable(self, _button_events):
+        return False
+
+    interface = CarInterface.__new__(CarInterface)
+    interface.CS = StubCarState()
+    interface.can_parsers = {Bus.party: parser}
+    interface.v_ego_cluster_seen = False
+
+    def update_at(timestamp, include_vehicle_status=False):
+      frames = [packer.make_can_msg("DAS_settings", CANBUS.party, {})]
+      if include_vehicle_status:
+        frames.append(packer.make_can_msg("VehicleStatus", CANBUS.party, {}))
+      return CarInterface.update(interface, [(timestamp, frames)])
+
+    base = time.monotonic_ns()
+    update_at(base, include_vehicle_status=True)
+    ret = update_at(base + 1_000_000, include_vehicle_status=True)
+    self.assertTrue(ret.canValid)
+
+    # Keep the party bus active while VehicleStatus expires.
+    ret = update_at(base + 120_000_000)
+    self.assertFalse(ret.canValid)
+    self.assertFalse(ret.canTimeout)
+
+    # A fresh required frame restores validity through the same interface path.
+    ret = update_at(base + 170_000_000, include_vehicle_status=True)
+    self.assertTrue(ret.canValid)
+    self.assertFalse(ret.canTimeout)
+
   def test_model_3_and_y_manual_selection_enables_control(self):
     for candidate in (CAR.TESLA_MODEL_3, CAR.TESLA_MODEL_Y):
       for doc in candidate.config.car_docs:
