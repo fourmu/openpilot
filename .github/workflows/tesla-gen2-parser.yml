@@ -19,6 +19,8 @@ jobs:
           submodules: true
       - name: Set up openpilot test environment
         run: ./tools/op.sh setup
+      - name: Build native openpilot extensions required by pytest
+        run: scons
       - name: Run the focused Gen2 VehicleStatus timeout regression
         run: |
           python -m pytest -o addopts='' -q \
