@@ -1,0 +1,25 @@
+name: Tesla Gen2 CAN parser regression
+
+on:
+  push:
+    branches:
+      - carrot-wip-HW45-R1
+  workflow_dispatch:
+
+concurrency:
+  group: tesla-gen2-parser-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tesla-gen2-parser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Set up openpilot test environment
+        run: ./tools/op.sh setup
+      - name: Run the focused Gen2 VehicleStatus timeout regression
+        run: |
+          python -m pytest -o addopts='' -q \
+            opendbc_repo/opendbc/car/tesla/tests/test_tesla.py::TestTeslaFingerprint::test_hw4_gen2_vehicle_status_timeout
