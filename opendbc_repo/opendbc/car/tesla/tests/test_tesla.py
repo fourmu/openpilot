@@ -153,15 +153,19 @@ class TestTeslaFingerprint(unittest.TestCase):
     parser.update([(base + 120_000_000, [das_settings])])
     self.assertFalse(parser.bus_timeout)
 
-    # CAN validity is debounced over CAN_INVALID_CNT consecutive checks.
-    for _ in range(5):
+    # Match the production cadence: each CAN update is followed by one
+    # can_valid check. Keep DAS_settings arriving while VehicleStatus is stale.
+    can_valid = parser.can_valid
+    for i in range(1, 5):
+      das_settings = packer.make_can_msg("DAS_settings", bus, {})
+      parser.update([(base + (120 + i * 10) * 1_000_000, [das_settings])])
       can_valid = parser.can_valid
     self.assertFalse(can_valid)
 
     # A fresh VehicleStatus frame restores parser validity.
     vehicle_status = packer.make_can_msg("VehicleStatus", bus, {})
     das_settings = packer.make_can_msg("DAS_settings", bus, {})
-    parser.update([(base + 130_000_000, [vehicle_status, das_settings])])
+    parser.update([(base + 170_000_000, [vehicle_status, das_settings])])
     self.assertTrue(parser.can_valid)
 
   def test_model_3_and_y_manual_selection_enables_control(self):
