@@ -371,7 +371,13 @@ class CarState(CarStateBase):
     # scroll-driven speedCluster step by 0.0-0.5s, so automatic
     # speed-limit-follow adjustments (same clean-step signature, but the
     # wheel was never touched) are ignored.
-    scroll_wheel_pressed_raw = cp_party.vl["UI_warning"]["scrollWheelPressed"] == 1
+    # Gen2 does not receive the legacy 7-byte UI_warning message on the party bus.
+    # Avoid VLDict's lazy registration, which would add a missing-message watchdog
+    # for 0x311 and invalidate CAN on every update.
+    scroll_wheel_pressed_raw = (
+      not (self.CP.flags & TeslaFlags.HW4_GEN2) and
+      cp_party.vl["UI_warning"]["scrollWheelPressed"] == 1
+    )
     if scroll_wheel_pressed_raw and not self._prev_scroll_wheel_pressed:
       self._scroll_wheel_grace_frames = 100  # ~1s at the ~100Hz carState rate
     elif self._scroll_wheel_grace_frames > 0:
