@@ -1,38 +1,110 @@
-name: Sync Upstream
+name: Review upstream carrot-wip updates
 
 on:
-  # Upstream merges are deliberate maintenance operations.
+  schedule:
+    - cron: "17 */6 * * *"
   workflow_dispatch:
-    inputs:
-      source_repository:
-        description: "Upstream repository (owner/repository)"
-        required: true
-        type: string
-      target_branch:
-        description: "Branch to synchronize (must also exist in the source repository)"
-        required: true
-        type: string
 
 permissions:
   contents: write
+  pull-requests: write
+
+concurrency:
+  group: upstream-carrot-wip-to-r1
+  cancel-in-progress: false
 
 jobs:
-  sync:
+  prepare-review:
     runs-on: ubuntu-24.04
     steps:
-      - name: Validate explicit synchronization target
-        env:
-          SOURCE_REPOSITORY: ${{ inputs.source_repository }}
-          TARGET_BRANCH: ${{ inputs.target_branch }}
+      - name: Check out R1 with full history
+        uses: actions/checkout@v4
+        with:
+          ref: carrot-wip-HW45-R1
+          fetch-depth: 0
+
+      - name: Fetch the original carrot-wip branch
+        id: upstream
+        shell: bash
         run: |
-          if [[ ! "$SOURCE_REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
-            echo "::error::Specify a valid upstream owner/repository."
+          set -euo pipefail
+          git remote add upstream https://github.com/ajouatom/openpilot.git
+          git fetch --no-tags upstream refs/heads/carrot-wip:refs/remotes/upstream/carrot-wip
+          echo "sha=$(git rev-parse refs/remotes/upstream/carrot-wip)" >> "$GITHUB_OUTPUT"
+          echo "r1=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Check for upstream commits and prepare an isolated candidate
+        id: integrate
+        shell: bash
+        env:
+          UPSTREAM_SHA: ${{ steps.upstream.outputs.sha }}
+          R1_SHA: ${{ steps.upstream.outputs.r1 }}
+        run: |
+          set -euo pipefail
+          if git merge-base --is-ancestor "$UPSTREAM_SHA" "$R1_SHA"; then
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+            echo "R1 already contains the current upstream carrot-wip commit."
+            exit 0
+          fi
+
+          git switch -C automation/upstream-carrot-wip-review "$R1_SHA"
+          if ! git merge --no-ff --no-edit "$UPSTREAM_SHA"; then
+            {
+              echo "## Upstream integration requires manual conflict resolution"
+              echo
+              echo "- R1: $R1_SHA"
+              echo "- upstream carrot-wip: $UPSTREAM_SHA"
+              echo
+              echo "No changes were pushed to R1. Conflicting paths:"
+              git diff --name-only --diff-filter=U || true
+            } >> "$GITHUB_STEP_SUMMARY"
+            git merge --abort || true
             exit 1
           fi
-          git check-ref-format --branch "$TARGET_BRANCH"
-      - name: Sync upstream without forcing divergent history
+
+          echo "needed=true" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Upstream candidate prepared"
+            echo
+            echo "- R1 base: $R1_SHA"
+            echo "- upstream carrot-wip: $UPSTREAM_SHA"
+            echo "- candidate merge: $(git rev-parse HEAD)"
+            echo
+            echo "### Upstream commits (latest 40)"
+            git log --oneline --no-merges -40 "$R1_SHA..$UPSTREAM_SHA" || true
+            echo
+            echo "### Changed files"
+            git diff --stat "$R1_SHA"...HEAD || true
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Push isolated review branch
+        if: steps.integrate.outputs.needed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SOURCE_REPOSITORY: ${{ inputs.source_repository }}
-          TARGET_BRANCH: ${{ inputs.target_branch }}
-        run: gh repo sync "$GITHUB_REPOSITORY" --source "$SOURCE_REPOSITORY" --branch "$TARGET_BRANCH"
+        run: |
+          set -euo pipefail
+          git push --force origin HEAD:refs/heads/automation/upstream-carrot-wip-review
+
+      - name: Open or refresh the R1 review pull request
+        if: steps.integrate.outputs.needed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPSTREAM_SHA: ${{ steps.upstream.outputs.sha }}
+          R1_SHA: ${{ steps.upstream.outputs.r1 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          existing=$(gh pr list --base carrot-wip-HW45-R1 --head automation/upstream-carrot-wip-review --state open --json number --jq '.[0].number // empty')
+          if [[ -z "$existing" ]]; then
+            gh pr create \
+              --base carrot-wip-HW45-R1 \
+              --head automation/upstream-carrot-wip-review \
+              --title "Review upstream carrot-wip updates for R1" \
+              --body "Automated candidate only. Source: ajouatom/openpilot carrot-wip at $UPSTREAM_SHA. R1 base: $R1_SHA. Review Tesla HW4 Gen2/R1 compatibility and run required checks. This workflow never merges into R1 automatically."
+          else
+            echo "Refreshed existing review PR #$existing"
+          fi
+
+      - name: Report no-op
+        if: steps.integrate.outputs.needed == 'false'
+        run: echo "No upstream changes to review." >> "$GITHUB_STEP_SUMMARY"
