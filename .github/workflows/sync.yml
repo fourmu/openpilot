@@ -91,6 +91,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           UPSTREAM_SHA: ${{ steps.upstream.outputs.sha }}
           R1_SHA: ${{ steps.upstream.outputs.r1 }}
+          REVIEWER: fourmu
         shell: bash
         run: |
           set -euo pipefail
@@ -100,9 +101,11 @@ jobs:
               --base carrot-wip-HW45-R1 \
               --head automation/upstream-carrot-wip-review \
               --title "Review upstream carrot-wip updates for R1" \
-              --body "Automated candidate only. Source: ajouatom/openpilot carrot-wip at $UPSTREAM_SHA. R1 base: $R1_SHA. Review Tesla HW4 Gen2/R1 compatibility and run required checks. This workflow never merges into R1 automatically."
+              --body "Automated candidate only. Source: ajouatom/openpilot carrot-wip at $UPSTREAM_SHA. R1 base: $R1_SHA. Review Tesla HW4 Gen2/R1 compatibility and run required checks. This workflow never merges into R1 automatically." \
+              --reviewer "$REVIEWER"
           else
-            echo "Refreshed existing review PR #$existing"
+            gh pr edit "$existing" --add-reviewer "$REVIEWER"
+            echo "Refreshed existing review PR #$existing and requested review from $REVIEWER"
           fi
 
       - name: Report no-op
