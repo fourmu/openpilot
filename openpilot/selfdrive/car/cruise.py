@@ -421,9 +421,12 @@ class VCruiseCarrot:
         else:
           if pcm_speed is not None:
             v_cruise_kph = pcm_speed[0]
-          self.v_cruise_kph = np.clip(v_cruise_kph, 30, self._cruise_speed_max)
+          # Openpilot longitudinal control can maintain a set speed below the
+          # stock PCM's 30 km/h floor; retain that floor for stock-PCM control.
+          min_kph = self._cruise_speed_min if self.CP.openpilotLongitudinalControl else 30
+          self.v_cruise_kph = np.clip(v_cruise_kph, min_kph, self._cruise_speed_max)
           self.v_cruise_cluster_kph = (
-            self.v_cruise_kph if pcm_speed is None else np.clip(pcm_speed[1], 30, self._cruise_speed_max)
+            self.v_cruise_kph if pcm_speed is None else np.clip(pcm_speed[1], min_kph, self._cruise_speed_max)
           )
     else:
       self.v_cruise_kph = np.clip(v_cruise_kph, self._cruise_speed_min, self._cruise_speed_max) #max(20, self.v_ego_kph_set) #V_CRUISE_UNSET
