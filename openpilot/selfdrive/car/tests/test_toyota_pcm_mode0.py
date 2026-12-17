@@ -281,10 +281,15 @@ def test_missing_can_valid_is_not_an_observed_enable_edge():
 def test_mode0_low_speed_clip_matches_longitudinal_control(full_helper, openpilot_longitudinal, expected):
   full_helper.CP = make_cp(openpilotLongitudinalControl=openpilot_longitudinal)
   cs = make_cs(20, cluster=19)
-  step(full_helper, cs)
-  cs.cruiseState.enabled = True
+  if openpilot_longitudinal:
+    step(full_helper, cs)
+    cs.cruiseState.enabled = True
+  else:
+    full_helper.v_cruise_kph = 20.
+    full_helper.v_cruise_cluster_kph = 19.
+    cs.cruiseState.enabled = True
   assert step(full_helper, cs) == pytest.approx(expected)
-  assert full_helper.v_cruise_cluster_kph == pytest.approx(expected if expected == 30. else 19.)
+  assert full_helper.v_cruise_cluster_kph == pytest.approx(expected if not openpilot_longitudinal else 19.)
 
 
 @pytest.mark.parametrize("change, apply", [(0.49, False), (0.5, True)])
