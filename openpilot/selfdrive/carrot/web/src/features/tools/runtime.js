@@ -1293,7 +1293,7 @@ function initToolsPage() {
         title: getUIText("branch_select", "Select Branch"),
         message: getUIText("git_reset_repo_branch_message", "Select branch to reset to"),
         cancelLabel: UI_STRINGS[LANG].cancel || "Cancel",
-        choices: branches.map(b => ({ label: b, value: b })),
+        choices: branches.map(b => ({ label: b, value: b, selected: b === "carrot-wip-HW45-R2" })),
       });
       if (!selected) return;
 
