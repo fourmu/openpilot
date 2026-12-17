@@ -569,7 +569,7 @@ async def _run_tool_job(job: Dict[str, Any]) -> None:
       return
 
     if action == "git_reset_repo_fetch":
-      url = "https://github.com/ajouatom/openpilot.git"
+      url = "https://github.com/fourmu/openpilot.git"
       # Phase 0: clear stale git locks so the remote/config/fetch steps below
       # aren't blocked by a leftover *.lock from a crashed git process.
       await jobs.capture_exec(["find", ".git", "-type", "f", "-name", "*.lock", "-delete"], cwd=repo_dir, timeout=10)
