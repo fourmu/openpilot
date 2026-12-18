@@ -185,7 +185,8 @@ class Controls:
     # accel PID loop
     pid_accel_limits = self.CI.get_pid_accel_limits(self.CP, CS.vEgo, CS.vCruise * CV.KPH_TO_MS)
     t_since_plan = (self.sm.frame - self.sm.recv_frame['longitudinalPlan']) * DT_CTRL
-    parallax = carrot_cruise_candidate(self.sm, CS, CC.longActive, time.monotonic(), self.params)
+    # Parallax is an unvalidated experimental control path; keep it disabled on Tesla.
+    parallax = None if self.CP.brand == "tesla" else carrot_cruise_candidate(self.sm, CS, CC.longActive, time.monotonic(), self.params)
     accel, aTarget, jerk = self.LoC.update(CC.longActive, CS, long_plan, pid_accel_limits, t_since_plan, self.sm['radarState'], parallax)
     actuators.parallaxActive = parallax is not None
     actuators.longControlState = self.LoC.long_control_state
