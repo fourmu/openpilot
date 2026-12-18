@@ -134,17 +134,18 @@ function install_python_deps() {
 
   cd "$ROOT"
 
-  if ! command -v "uv" > /dev/null 2>&1; then
-    echo "installing uv..."
-    # TODO: outer retry can be removed once https://github.com/axodotdev/cargo-dist/pull/2311 is merged
-    retry 3 sh -c 'curl --retry 5 --retry-delay 5 --retry-all-errors -LsSf https://astral.sh/uv/install.sh | UV_GITHUB_TOKEN="${GITHUB_TOKEN:-}" sh'
-    UV_BIN="$HOME/.local/bin"
-    PATH="$UV_BIN:$PATH"
+  UV_BIN="$HOME/.local/bin"
+  if ! command -v uv > /dev/null 2>&1 || [[ "$(uv --version 2>/dev/null)" != "uv 0.13.17" ]]; then
+    echo "installing pinned uv 0.13.17..."
+    # Pin the installer URL itself; UV_VERSION is not an option supported by Astral's installer.
+    # uv 0.14.0 rejects the legacy "capnpc-c++" console script name in the upstream capnproto wheel.
+    retry 3 sh -c 'curl --retry 5 --retry-delay 5 --retry-all-errors -LsSf https://astral.sh/uv/0.13.17/install.sh | sh'
   fi
-
-  echo "updating uv..."
-  # ok to fail, can also fail due to installing with brew
-  uv self update || true
+  export PATH="$UV_BIN:$PATH"
+  if [[ "$(uv --version)" != uv\ 0.13.17* ]]; then
+    echo "Expected uv 0.13.17, found: $(uv --version)"
+    exit 1
+  fi
 
   echo "installing python packages..."
   uv sync --frozen --all-extras
