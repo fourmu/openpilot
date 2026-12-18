@@ -1,4 +1,4 @@
-name: CI dependency setup and Tesla build verification
+name: CI dependency setup and Tesla/upstream integration verification
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
       - ci/uv-compat-capnproto-20261218
 
 jobs:
-  build-and-tesla-tests:
+  build-and-integration-tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -19,7 +19,7 @@ jobs:
         run: scons
       - name: Import compiled Tesla longitudinal MPC
         run: python -c "import openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc"
-      - name: Run Tesla and cruise integration tests
+      - name: Run Tesla, signal, Hyundai and integration tests
         run: |
           python -m pytest -o addopts='' -q \
             openpilot/selfdrive/controls/tests/test_tesla_traffic_stop_integration.py \
@@ -28,4 +28,15 @@ jobs:
             openpilot/selfdrive/controls/tests/test_controlsd_publish.py \
             openpilot/common/tests/test_params.py::test_always_lateral_manager_preserves_existing_default_and_saved_choice \
             openpilot/selfdrive/car/tests/test_carrot_cruise_buttons.py \
-            openpilot/selfdrive/car/tests/test_cruise_timing.py
+            openpilot/selfdrive/car/tests/test_cruise_timing.py \
+            openpilot/selfdrive/carrot/tests/test_signal_mode.py \
+            openpilot/selfdrive/carrot/tests/test_signal_model_course.py \
+            openpilot/selfdrive/carrot/tests/test_signal_model_shadow.py \
+            openpilot/selfdrive/carrot/tests/test_signal_stop_prepare.py \
+            openpilot/selfdrive/carrot/server/tests/test_setting_profiles.py \
+            openpilot/selfdrive/carrot/server/tests/test_settings_schema.py \
+            opendbc_repo/opendbc/car/hyundai/tests/test_casper_fault_reporting.py \
+            openpilot/selfdrive/car/tests/test_hyundai_kick.py \
+            tools/jetlink/test_blink_owner.py \
+            tools/jetlink/test_boundary_recent_intent.py \
+            tools/signal_analysis/test_signal_tracker.py
