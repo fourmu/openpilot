@@ -142,7 +142,7 @@ function install_python_deps() {
     retry 3 sh -c 'curl --retry 5 --retry-delay 5 --retry-all-errors -LsSf https://astral.sh/uv/0.13.17/install.sh | sh'
   fi
   export PATH="$UV_BIN:$PATH"
-  if [[ "$(uv --version)" != "uv 0.13.17" ]]; then
+  if [[ "$(uv --version)" != uv\ 0.13.17* ]]; then
     echo "Expected uv 0.13.17, found: $(uv --version)"
     exit 1
   fi
