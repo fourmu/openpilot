@@ -1,0 +1,16 @@
+name: CI dependency setup compatibility
+
+on:
+  push:
+    branches:
+      - ci/uv-compat-capnproto-20261218
+
+jobs:
+  setup:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Install repository dependencies
+        run: ./tools/op.sh setup
