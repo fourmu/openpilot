@@ -137,15 +137,13 @@ function install_python_deps() {
   if ! command -v "uv" > /dev/null 2>&1; then
     echo "installing uv..."
     # TODO: outer retry can be removed once https://github.com/axodotdev/cargo-dist/pull/2311 is merged
-    retry 3 sh -c 'curl --retry 5 --retry-delay 5 --retry-all-errors -LsSf https://astral.sh/uv/install.sh | UV_GITHUB_TOKEN="${GITHUB_TOKEN:-}" sh'
+    retry 3 sh -c 'curl --retry 5 --retry-delay 5 --retry-all-errors -LsSf https://astral.sh/uv/install.sh | UV_VERSION=0.13.17 UV_GITHUB_TOKEN="${GITHUB_TOKEN:-}" sh'
     UV_BIN="$HOME/.local/bin"
     PATH="$UV_BIN:$PATH"
   fi
 
-  echo "updating uv..."
-  # ok to fail, can also fail due to installing with brew
-  uv self update || true
-
+  # Keep uv on the last release that accepts the upstream capnproto wheel metadata.
+  # uv 0.14.0 rejects the legacy "capnpc-c++" console script name.
   echo "installing python packages..."
   uv sync --frozen --all-extras
   source .venv/bin/activate
