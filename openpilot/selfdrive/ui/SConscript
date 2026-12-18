@@ -28,12 +28,15 @@ if GetOption('extras') and arch == "larch64":
   else:
     raylib_libs += ["GL"]
 
-  release = "release3"
+  # This fork publishes one installable branch. Keep every installer
+  # entry on R2 so fresh clones and cached updates never target upstream-only
+  # release/staging/nightly branches.
+  release = "carrot-wip-HW45-R2"
   installers = [
     ("openpilot", release),
-    ("openpilot_test", f"{release}-staging"),
-    ("openpilot_nightly", "nightly"),
-    ("openpilot_internal", "nightly-dev"),
+    ("openpilot_test", release),
+    ("openpilot_nightly", release),
+    ("openpilot_internal", release),
   ]
 
   cont = raylib_env.Command("installer/continue_openpilot.o", "installer/continue_openpilot.sh",
