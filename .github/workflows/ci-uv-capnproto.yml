@@ -1,4 +1,4 @@
-name: CI dependency setup compatibility
+name: CI dependency setup and Tesla build verification
 
 on:
   push:
@@ -6,11 +6,26 @@ on:
       - ci/uv-compat-capnproto-20261218
 
 jobs:
-  setup:
+  build-and-tesla-tests:
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: true
       - name: Install repository dependencies
         run: ./tools/op.sh setup
+      - name: Build openpilot
+        run: scons
+      - name: Import compiled Tesla longitudinal MPC
+        run: python -c "import openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc"
+      - name: Run Tesla and cruise integration tests
+        run: |
+          python -m pytest -o addopts='' -q \
+            openpilot/selfdrive/controls/tests/test_tesla_traffic_stop_integration.py \
+            openpilot/selfdrive/car/tests/test_tesla_three_finger.py \
+            openpilot/selfdrive/controls/tests/test_lateral_startup_control.py \
+            openpilot/selfdrive/controls/tests/test_controlsd_publish.py \
+            openpilot/common/tests/test_params.py::test_always_lateral_manager_preserves_existing_default_and_saved_choice \
+            openpilot/selfdrive/car/tests/test_carrot_cruise_buttons.py \
+            openpilot/selfdrive/car/tests/test_cruise_timing.py
